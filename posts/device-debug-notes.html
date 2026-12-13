@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>一次 C# 设备接入调试的记录 · Nait888</title>
+  <meta name="description" content="连接、心跳、重连和日志：设备接入真正花时间的，往往不是协议本身，而是异常路径。">
+  <meta name="author" content="Nait888">
+  <meta name="theme-color" content="#fdfcf9">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="一次 C# 设备接入调试的记录">
+  <meta property="og:description" content="设备接入真正花时间的，往往不是协议本身，而是异常路径。">
+  <meta property="og:url" content="https://nait888.github.io/posts/device-debug-notes.html">
+  <link rel="alternate" type="application/rss+xml" title="Nait888 的博客" href="../feed.xml">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%23191714'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='700' fill='%23fdfcf9' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../styles.css">
+  <script>
+    (function () {
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem("theme-blog") || "light";
+      } catch (error) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="progress" aria-hidden="true"><span class="progress-bar"></span></div>
+
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <div class="masthead-brand">
+        <a class="site-title" href="../index.html">Nait888</a>
+        <p class="site-tagline">制造业软件 · MES · 自动化</p>
+      </div>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="../index.html#posts">文章</a>
+        <a href="../about.html">关于</a>
+        <a href="https://github.com/Nait888" target="_blank" rel="noopener noreferrer">GitHub&nbsp;↗</a>
+        <a href="../feed.xml">RSS</a>
+        <button class="theme-toggle" type="button" aria-label="切换明暗主题">
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm0-13a1 1 0 0 1 1 1v1.5a1 1 0 1 1-2 0V5a1 1 0 0 1 1-1Zm0 13a1 1 0 0 1 1 1v1.5a1 1 0 1 1-2 0V18a1 1 0 0 1 1-1ZM4 12a1 1 0 0 1 1-1h1.5a1 1 0 1 1 0 2H5a1 1 0 0 1-1-1Zm13.5 0a1 1 0 0 1 1-1H20a1 1 0 1 1 0 2h-1.5a1 1 0 0 1-1-1ZM6.34 6.34a1 1 0 0 1 1.42 0l1.06 1.06a1 1 0 1 1-1.41 1.42L6.34 7.76a1 1 0 0 1 0-1.42Zm9.84 9.84a1 1 0 0 1 1.42 0l1.06 1.06a1 1 0 1 1-1.42 1.42l-1.06-1.06a1 1 0 0 1 0-1.42Zm2.48-9.84a1 1 0 0 1 0 1.42l-1.06 1.06a1 1 0 1 1-1.42-1.42l1.06-1.06a1 1 0 0 1 1.42 0Zm-9.84 9.84a1 1 0 0 1 0 1.42l-1.06 1.06a1 1 0 1 1-1.42-1.42l1.06-1.06a1 1 0 0 1 1.42 0Z"/></svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="post-wrap">
+    <p class="post-back"><a href="../index.html">← 返回文章列表</a></p>
+
+    <article>
+      <header class="post-header">
+        <h1 class="post-title">一次 C# 设备接入调试的记录</h1>
+        <p class="post-meta">
+          <time datetime="2026-11-08">2026 年 11 月 8 日</time>
+          <span class="sep">·</span>
+          <span>4 分钟阅读</span>
+          <span class="sep">·</span>
+          <span class="tag">C#</span>
+          <span class="tag">设备</span>
+        </p>
+      </header>
+
+      <div class="post-body">
+        <p>设备接入的代码，八成时间不在“连通”，而在“断了之后怎么办”。协议本身通常一两天就能调通，真正让系统在生产上稳定运行的，是连接状态、重连策略和日志。</p>
+
+        <h2>先把连接状态做成可见</h2>
+        <p>接入层不要只有一个布尔值。把连接状态建模成一个小状态机：<code>Disconnected</code>、<code>Connecting</code>、<code>Connected</code>、<code>Backoff</code>，并把当前状态暴露到界面和日志里。这样现场说“设备没数据”时，你能立刻判断是网络断了、握手失败了，还是数据解析出错了。</p>
+
+        <h2>心跳与重连</h2>
+        <p>心跳负责发现“半开连接”——TCP 还连着，但对端已经不响应了。固定间隔发心跳，连续几次超时就主动断开重连，比等到业务超时再处理快得多。</p>
+        <p>重连要加退避，常见做法是指数退避加随机抖动。设备集中掉线时，避免所有客户端在同一秒内同时重连，把服务端再打挂一次。</p>
+
+        <h2>日志要能还原现场</h2>
+        <p>一条好的接入日志至少包含：时间、设备标识、方向、原始帧、解析结果和异常信息。出了问题，应该能仅凭日志回放“发了什么、回了什么、怎么解出来的”，而不是靠记忆复现。</p>
+        <p>日志里难免带业务数据，序列号、参数值这类内容记得脱敏；同时给日志加上滚动和保留策略，别让磁盘替稳定性买单。</p>
+
+        <h2>容易忽略的边界</h2>
+        <ul>
+          <li><strong>粘包与拆包</strong>：不要假设一次读取就是一个完整帧，按长度或分隔符重组。</li>
+          <li><strong>编码</strong>：ASCII、GBK、UTF-8 混用是常见事故源，接入前先确认。</li>
+          <li><strong>时钟漂移</strong>：设备时间和服务器时间可能对不上，判断时效时优先用单调时钟。</li>
+          <li><strong>停机补数据</strong>：设备缓存的历史数据恢复后怎么补，需要提前定好策略。</li>
+        </ul>
+
+        <h2>小结</h2>
+        <p>协议调通只是开始。把状态、重连和日志当成一等公民，接入层才真正可维护；否则每次现场异常，都要重新做一次侦探。</p>
+        <p class="post-end">· 完 ·</p>
+
+        <ul class="post-tags">
+          <li>C#</li>
+          <li>设备</li>
+          <li>调试</li>
+        </ul>
+
+        <nav class="post-nav" aria-label="文章导航">
+          <a href="copilot-canvases.html">
+            <span class="nav-label">上一篇</span>
+            把 Token 看板和系统监控塞进 Copilot 侧边栏
+          </a>
+          <a class="next" href="../index.html">
+            <span class="nav-label">回到</span>
+            全部文章
+          </a>
+        </nav>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>© <span id="year">2026</span> Nait888</p>
+      <p class="footer-meta">手写 HTML / CSS / JS · GitHub Actions → Pages · <a href="../feed.xml">RSS</a></p>
+    </div>
+  </footer>
+
+  <script src="../app.js" defer></script>
+</body>
+</html>

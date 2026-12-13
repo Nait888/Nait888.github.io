@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>页面走丢了 · Nait888</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#fdfcf9">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%23191714'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='700' fill='%23fdfcf9' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    (function () {
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem("theme-blog") || "light";
+      } catch (error) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <div class="masthead-brand">
+        <a class="site-title" href="index.html">Nait888</a>
+        <p class="site-tagline">制造业软件 · MES · 自动化</p>
+      </div>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="index.html#posts">文章</a>
+        <a href="about.html">关于</a>
+        <a href="https://github.com/Nait888" target="_blank" rel="noopener noreferrer">GitHub&nbsp;↗</a>
+        <a href="feed.xml">RSS</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="notfound">
+    <p class="notfound-code">404</p>
+    <p>这个页面走丢了，可能已经被移动或删除。</p>
+    <a href="index.html">回到主页</a>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>© <span id="year">2026</span> Nait888</p>
+      <p class="footer-meta">手写 HTML / CSS / JS · GitHub Actions → Pages</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -29,13 +29,15 @@ jobs:
       - name: Lint HTML
         run: npx --yes html-validate@8 "**/*.html"
 
-      - name: Check assets referenced by index.html exist
+      - name: Check assets referenced by pages exist
         run: |
           set -euo pipefail
-          for asset in styles.css app.js; do
-            test -f "$asset" || { echo "Missing asset: $asset"; exit 1; }
+          for asset in index.html about.html 404.html styles.css app.js feed.xml; do
+            test -f "$asset" || { echo "Missing file: $asset"; exit 1; }
           done
-          echo "All referenced assets present."
+          test -d posts || { echo "Missing posts directory"; exit 1; }
+          test "$(find posts -name '*.html' | wc -l)" -ge 1 || { echo "No posts found"; exit 1; }
+          echo "All pages and assets present."
 
   deploy:
     name: Deploy to Pages
@@ -56,7 +58,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p _site
-          cp index.html styles.css app.js _site/
+          cp index.html about.html 404.html styles.css app.js feed.xml _site/
+          cp -r posts _site/
           touch _site/.nojekyll
 
       - name: Configure Pages

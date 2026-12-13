@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MES 交互系统里，数据是怎么流动的 · Nait888</title>
+  <meta name="description" content="从现场采集到业务处理再到看板展示：让 MES 数据可信的三件事——幂等、时序和可追溯，以及交互设计上的几个取舍。">
+  <meta name="author" content="Nait888">
+  <meta name="theme-color" content="#fdfcf9">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="MES 交互系统里，数据是怎么流动的">
+  <meta property="og:description" content="让 MES 数据可信的三件事：幂等、时序和可追溯。">
+  <meta property="og:url" content="https://nait888.github.io/posts/mes-data-flow.html">
+  <link rel="alternate" type="application/rss+xml" title="Nait888 的博客" href="../feed.xml">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%23191714'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='700' fill='%23fdfcf9' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../styles.css">
+  <script>
+    (function () {
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem("theme-blog") || "light";
+      } catch (error) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="progress" aria-hidden="true"><span class="progress-bar"></span></div>
+
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <div class="masthead-brand">
+        <a class="site-title" href="../index.html">Nait888</a>
+        <p class="site-tagline">制造业软件 · MES · 自动化</p>
+      </div>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="../index.html#posts">文章</a>
+        <a href="../about.html">关于</a>
+        <a href="https://github.com/Nait888" target="_blank" rel="noopener noreferrer">GitHub&nbsp;↗</a>
+        <a href="../feed.xml">RSS</a>
+        <button class="theme-toggle" type="button" aria-label="切换明暗主题">
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm0-13a1 1 0 0 1 1 1v1.5a1 1 0 1 1-2 0V5a1 1 0 0 1 1-1Zm0 13a1 1 0 0 1 1 1v1.5a1 1 0 1 1-2 0V18a1 1 0 0 1 1-1ZM4 12a1 1 0 0 1 1-1h1.5a1 1 0 1 1 0 2H5a1 1 0 0 1-1-1Zm13.5 0a1 1 0 0 1 1-1H20a1 1 0 1 1 0 2h-1.5a1 1 0 0 1-1-1ZM6.34 6.34a1 1 0 0 1 1.42 0l1.06 1.06a1 1 0 1 1-1.41 1.42L6.34 7.76a1 1 0 0 1 0-1.42Zm9.84 9.84a1 1 0 0 1 1.42 0l1.06 1.06a1 1 0 1 1-1.42 1.42l-1.06-1.06a1 1 0 0 1 0-1.42Zm2.48-9.84a1 1 0 0 1 0 1.42l-1.06 1.06a1 1 0 1 1-1.42-1.42l1.06-1.06a1 1 0 0 1 1.42 0Zm-9.84 9.84a1 1 0 0 1 0 1.42l-1.06 1.06a1 1 0 1 1-1.42-1.42l1.06-1.06a1 1 0 0 1 1.42 0Z"/></svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="post-wrap">
+    <p class="post-back"><a href="../index.html">← 返回文章列表</a></p>
+
+    <article>
+      <header class="post-header">
+        <h1 class="post-title">MES 交互系统里，数据是怎么流动的</h1>
+        <p class="post-meta">
+          <time datetime="2026-12-06">2026 年 12 月 6 日</time>
+          <span class="sep">·</span>
+          <span>6 分钟阅读</span>
+          <span class="sep">·</span>
+          <span class="tag">MES</span>
+          <span class="tag">架构</span>
+        </p>
+      </header>
+
+      <div class="post-body">
+        <p>做 MES 这几年，一个越来越清晰的感受是：难点不在“把数据存下来”，而在“数据从现场到看板这一路，是否还值得信任”。功能可以慢慢加，链路一旦含糊，后面每个报表都要打补丁。</p>
+
+        <h2>四个层次</h2>
+        <p>一条完整的链路通常可以拆成四层，每层只做一件事：</p>
+        <ol>
+          <li><strong>现场层</strong>：设备、PLC、扫码枪、人工工位。数据在这里产生，也最容易出现噪声。</li>
+          <li><strong>采集层</strong>：协议适配、采集服务、断线缓存。负责把不同来源的数据变成统一的内部事件。</li>
+          <li><strong>业务层</strong>：工单、批次、工艺参数与状态机。负责校验、转换和约束。</li>
+          <li><strong>展示层</strong>：看板、终端界面、报表。只消费已经确定过的事实。</li>
+        </ol>
+        <p>把职责拆开之后，问题定位会容易很多：数据不对时，先判断是采集丢了、业务拒了，还是展示算错了。</p>
+
+        <h2>让数据可信的三件事</h2>
+
+        <h3>幂等</h3>
+        <p>设备重传、网络抖动、服务重启，都会让同一条事件到达多次。每条事件都应该带业务唯一键，落库时用 upsert 或去重表处理，而不是假设“只会来一次”。幂等做不好，产量和良率会悄悄翻倍。</p>
+
+        <h3>时序</h3>
+        <p>事件发生时间和入库时间是两回事，必须分开保存。乱序到达几乎无法避免，所以查询要以事件时间为准；迟到数据的处理策略也要写清楚，是补算、重算，还是只记录不改历史。</p>
+
+        <h3>可追溯</h3>
+        <p>每一次状态变化都值得留下 who、when、why。当现场问“这个批次为什么被卡住”，系统应该能回答“这条数据从哪来、被谁改过、依据什么规则”，而不是让人去翻聊天记录。</p>
+
+        <h2>交互上的几个选择</h2>
+        <ul>
+          <li><strong>少跳转</strong>：操作员戴着手套、盯屏时间短，高频动作尽量就地完成。</li>
+          <li><strong>状态要显眼</strong>：异常、超时、待处理用颜色和位置区分，不要只靠一个小图标。</li>
+          <li><strong>失败要有出路</strong>：设备离线、网络中断时，给出可执行的下一步，而不是只弹一个错误。</li>
+          <li><strong>批量可撤销</strong>：批量操作前先给预览，让人有机会发现选错了。</li>
+        </ul>
+
+        <h2>最后</h2>
+        <p>MES 的价值不在功能列表，而在两件事：现场愿意用，数据经得起追问。设计时多花在边界和异常上的时间，最后往往会以“少接几个电话”的形式还回来。</p>
+        <p class="post-end">· 完 ·</p>
+
+        <ul class="post-tags">
+          <li>MES</li>
+          <li>架构</li>
+          <li>C#</li>
+        </ul>
+
+        <nav class="post-nav" aria-label="文章导航">
+          <a href="static-site-github-actions.html">
+            <span class="nav-label">上一篇</span>
+            把静态站点交给 GitHub Actions
+          </a>
+          <a class="next" href="copilot-canvases.html">
+            <span class="nav-label">下一篇</span>
+            把 Token 看板和系统监控塞进 Copilot 侧边栏
+          </a>
+        </nav>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>© <span id="year">2026</span> Nait888</p>
+      <p class="footer-meta">手写 HTML / CSS / JS · GitHub Actions → Pages · <a href="../feed.xml">RSS</a></p>
+    </div>
+  </footer>
+
+  <script src="../app.js" defer></script>
+</body>
+</html>

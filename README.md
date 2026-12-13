@@ -1,19 +1,18 @@
 # Nait888.github.io
 
-Nait888 的个人主页，手写的静态站点（HTML / CSS / JavaScript），通过 GitHub Actions 自动部署到 GitHub Pages。
+Nait888 的个人博客：制造业软件、MES 与自动化。手写静态站点（HTML / CSS / JavaScript），通过 GitHub Actions 自动部署到 GitHub Pages。
 
 线上地址：<https://nait888.github.io/>
 
 ## 页面结构
 
-- **Hero**：状态胶囊、渐变大标题、轮播关键词、ID 卡片与浮动徽章
-- **跑马灯**：技术关键词无缝滚动
-- **项目**：Bento 网格，精选卡片内嵌 web-cicd-demo 线上页面实时预览
-- **关于**：个人介绍 + 方向时间线
-- **技术栈**：三组工具卡片 + 一句工程信条
-- **联系**：大号 CTA 面板
+- **首页**：简介、精选文章、按日期排列的文章列表、侧边栏（关于 / 在做 / 标签 / 项目）
+- **文章**：`posts/` 下的独立页面，带阅读进度条、代码复制按钮、上一篇 / 下一篇
+- **关于**：`about.html`
+- **404**：`404.html`，GitHub Pages 会自动使用
+- **订阅**：`feed.xml`（RSS 2.0）
 
-特性：深浅色主题切换（记住选择）、滚动进度条、滚动渐入、卡片鼠标聚光与 3D 倾斜、响应式布局、零外部依赖、无构建步骤。
+特性：纸感排版、衬线标题、默认浅色 + 可切换深色（记住选择）、响应式、无外部字体与脚本、无构建步骤。
 
 ## 本地预览
 
@@ -27,22 +26,28 @@ npx serve .
 
 `.github/workflows/deploy.yml`：
 
-1. **validate** —— `html-validate` 校验 HTML，并检查页面引用的静态资源是否存在；Pull Request 只跑这一步
+1. **validate** —— `html-validate` 校验 HTML，并检查页面、文章与静态资源是否存在；Pull Request 只跑这一步
 2. **deploy** —— 收集静态文件为 Pages 制品，发布到 GitHub Pages
 
 推送到 `main` 或手动触发 `workflow_dispatch` 即自动上线。
+
+## 写一篇新文章
+
+1. 在 `posts/` 下复制一篇现有文章，改标题、日期、正文和上一篇 / 下一篇链接
+2. 在 `index.html` 的文章列表里加一条，更新「共 N 篇」
+3. 如需 RSS，在 `feed.xml` 里加一个 `<item>`
+4. 推送到 `main`，工作流会自动校验并发布
 
 ## 如何改成你自己的
 
 | 想改什么 | 改哪里 |
 | --- | --- |
-| 名字 / 简介 / 文案 | `index.html` 中的 Hero、关于、联系区块 |
-| 项目卡片 | `index.html` 的 `<section id="projects">` |
-| 技术栈标签 | `index.html` 的 `<section id="stack">` |
+| 标题 / 简介 | `index.html`、`about.html` |
+| 文章列表 | `index.html` 的 `<ol class="post-list">` |
+| 侧边栏 | `index.html` 的 `<aside class="sidebar">` |
+| 配色 / 字体 | `styles.css` 顶部的变量 |
+| RSS | `feed.xml` |
 | GitHub 链接 | 替换所有 `https://github.com/Nait888` |
-| 主题色 | `styles.css` 顶部的 `--accent` / `--accent-2` 变量 |
-
-私有仓库的项目在主页上标注为“私有”，不放外链，避免访客点开 404。
 
 ## 结构
 
@@ -51,7 +56,15 @@ npx serve .
 ├── .github/workflows/deploy.yml
 ├── .htmlvalidate.json
 ├── .nojekyll
+├── 404.html
+├── about.html
+├── app.js
+├── feed.xml
 ├── index.html
 ├── styles.css
-└── app.js
+└── posts/
+    ├── copilot-canvases.html
+    ├── device-debug-notes.html
+    ├── mes-data-flow.html
+    └── static-site-github-actions.html
 ```

@@ -2,131 +2,76 @@
   "use strict";
 
   var root = document.documentElement;
-  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
   /* Theme */
   var toggle = document.querySelector(".theme-toggle");
   var metaTheme = document.querySelector('meta[name="theme-color"]');
-  var themeColors = { dark: "#05070f", light: "#f4f6fb" };
+  var themeColors = { light: "#fdfcf9", dark: "#12110e" };
 
-  function syncThemeUi() {
-    var isLight = root.dataset.theme === "light";
+  function syncTheme() {
+    var isDark = root.dataset.theme === "dark";
     if (toggle) {
-      toggle.setAttribute("aria-label", isLight ? "切换到深色主题" : "切换到浅色主题");
+      toggle.setAttribute("aria-label", isDark ? "切换到浅色主题" : "切换到深色主题");
     }
     if (metaTheme) {
-      metaTheme.setAttribute("content", isLight ? themeColors.light : themeColors.dark);
+      metaTheme.setAttribute("content", isDark ? themeColors.dark : themeColors.light);
     }
   }
 
   if (toggle) {
     toggle.addEventListener("click", function () {
-      var next = root.dataset.theme === "light" ? "dark" : "light";
+      var next = root.dataset.theme === "dark" ? "light" : "dark";
       root.dataset.theme = next;
       try {
-        localStorage.setItem("theme", next);
+        localStorage.setItem("theme-blog", next);
       } catch (error) {
         /* 隐私模式下忽略存储失败 */
       }
-      syncThemeUi();
+      syncTheme();
     });
   }
-  syncThemeUi();
+  syncTheme();
 
-  /* Header state + scroll progress */
-  var header = document.querySelector(".site-header");
-  var progressBar = document.querySelector(".scroll-progress-bar");
+  /* Reading progress */
+  var progressBar = document.querySelector(".progress-bar");
+  var postBody = document.querySelector(".post-body");
 
-  function onScroll() {
-    if (header) {
-      header.classList.toggle("is-scrolled", window.scrollY > 8);
-    }
-    if (progressBar) {
-      var scrollable = document.documentElement.scrollHeight - window.innerHeight;
-      var ratio = scrollable > 0 ? window.scrollY / scrollable : 0;
+  if (progressBar && postBody) {
+    var updateProgress = function () {
+      var rect = postBody.getBoundingClientRect();
+      var total = rect.height - window.innerHeight * 0.4;
+      var passed = -rect.top + window.innerHeight * 0.4;
+      var ratio = total > 0 ? passed / total : 0;
       progressBar.style.transform = "scaleX(" + Math.min(Math.max(ratio, 0), 1) + ")";
-    }
+    };
+
+    updateProgress();
+    window.addEventListener("scroll", updateProgress, { passive: true });
+    window.addEventListener("resize", updateProgress);
   }
 
-  onScroll();
-  window.addEventListener("scroll", onScroll, { passive: true });
-  window.addEventListener("resize", onScroll);
+  /* Copy buttons for code blocks */
+  var clipboard = navigator.clipboard;
 
-  /* Reveal on scroll */
-  var revealEls = document.querySelectorAll(".reveal");
+  if (clipboard && clipboard.writeText) {
+    document.querySelectorAll(".post-body pre").forEach(function (pre) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "copy-btn";
+      button.textContent = "复制";
 
-  if ("IntersectionObserver" in window && !reduceMotion) {
-    var revealObserver = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-visible");
-          revealObserver.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.12, rootMargin: "0px 0px -50px 0px" });
-
-    revealEls.forEach(function (el, index) {
-      el.style.transitionDelay = (index % 3) * 80 + "ms";
-      revealObserver.observe(el);
-    });
-  } else {
-    revealEls.forEach(function (el) {
-      el.classList.add("is-visible");
-    });
-  }
-
-  /* Pointer spotlight on cards */
-  if (finePointer) {
-    document.querySelectorAll("[data-spotlight]").forEach(function (card) {
-      card.addEventListener("pointermove", function (event) {
-        var rect = card.getBoundingClientRect();
-        card.style.setProperty("--mx", event.clientX - rect.left + "px");
-        card.style.setProperty("--my", event.clientY - rect.top + "px");
-      });
-    });
-  }
-
-  /* Subtle tilt on the hero card */
-  var tiltCard = document.querySelector("[data-tilt]");
-  var tiltArea = tiltCard ? tiltCard.parentElement : null;
-
-  if (tiltCard && tiltArea && finePointer && !reduceMotion) {
-    tiltArea.addEventListener("pointermove", function (event) {
-      var rect = tiltArea.getBoundingClientRect();
-      var x = (event.clientX - rect.left) / rect.width - 0.5;
-      var y = (event.clientY - rect.top) / rect.height - 0.5;
-      tiltCard.style.transform =
-        "rotateY(" + (x * 8).toFixed(2) + "deg) rotateX(" + (-y * 8).toFixed(2) + "deg)";
-    });
-
-    tiltArea.addEventListener("pointerleave", function () {
-      tiltCard.style.transform = "";
-    });
-  }
-
-  /* Active nav item */
-  var navLinks = Array.prototype.slice.call(document.querySelectorAll(".site-nav a"));
-  var sections = navLinks
-    .map(function (link) {
-      return document.querySelector(link.getAttribute("href"));
-    })
-    .filter(Boolean);
-
-  if (sections.length && "IntersectionObserver" in window) {
-    var navObserver = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (!entry.isIntersecting) {
-          return;
-        }
-        navLinks.forEach(function (link) {
-          link.classList.toggle("is-active", link.getAttribute("href") === "#" + entry.target.id);
+      button.addEventListener("click", function () {
+        var code = pre.querySelector("code");
+        var text = code ? code.textContent : pre.textContent;
+        clipboard.writeText(text).then(function () {
+          button.textContent = "已复制";
+          window.setTimeout(function () {
+            button.textContent = "复制";
+          }, 1600);
         });
       });
-    }, { rootMargin: "-40% 0px -55% 0px" });
 
-    sections.forEach(function (section) {
-      navObserver.observe(section);
+      pre.appendChild(button);
     });
   }
 

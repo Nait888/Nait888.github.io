@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>把 Token 看板和系统监控塞进 Copilot 侧边栏 · Nait888</title>
+  <meta name="description" content="一组本地 Copilot 画布扩展：Token 用量、系统指标、Git 状态，以及做这类小工具时的几条经验。">
+  <meta name="author" content="Nait888">
+  <meta name="theme-color" content="#fdfcf9">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="把 Token 看板和系统监控塞进 Copilot 侧边栏">
+  <meta property="og:description" content="一组本地 Copilot 画布扩展，以及做这类小工具时的几条经验。">
+  <meta property="og:url" content="https://nait888.github.io/posts/copilot-canvases.html">
+  <link rel="alternate" type="application/rss+xml" title="Nait888 的博客" href="../feed.xml">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%23191714'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='700' fill='%23fdfcf9' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../styles.css">
+  <script>
+    (function () {
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem("theme-blog") || "light";
+      } catch (error) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="progress" aria-hidden="true"><span class="progress-bar"></span></div>
+
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <div class="masthead-brand">
+        <a class="site-title" href="../index.html">Nait888</a>
+        <p class="site-tagline">制造业软件 · MES · 自动化</p>
+      </div>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="../index.html#posts">文章</a>
+        <a href="../about.html">关于</a>
+        <a href="https://github.com/Nait888" target="_blank" rel="noopener noreferrer">GitHub&nbsp;↗</a>
+        <a href="../feed.xml">RSS</a>
+        <button class="theme-toggle" type="button" aria-label="切换明暗主题">
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm0-13a1 1 0 0 1 1 1v1.5a1 1 0 1 1-2 0V5a1 1 0 0 1 1-1Zm0 13a1 1 0 0 1 1 1v1.5a1 1 0 1 1-2 0V18a1 1 0 0 1 1-1ZM4 12a1 1 0 0 1 1-1h1.5a1 1 0 1 1 0 2H5a1 1 0 0 1-1-1Zm13.5 0a1 1 0 0 1 1-1H20a1 1 0 1 1 0 2h-1.5a1 1 0 0 1-1-1ZM6.34 6.34a1 1 0 0 1 1.42 0l1.06 1.06a1 1 0 1 1-1.41 1.42L6.34 7.76a1 1 0 0 1 0-1.42Zm9.84 9.84a1 1 0 0 1 1.42 0l1.06 1.06a1 1 0 1 1-1.42 1.42l-1.06-1.06a1 1 0 0 1 0-1.42Zm2.48-9.84a1 1 0 0 1 0 1.42l-1.06 1.06a1 1 0 1 1-1.42-1.42l1.06-1.06a1 1 0 0 1 1.42 0Zm-9.84 9.84a1 1 0 0 1 0 1.42l-1.06 1.06a1 1 0 1 1-1.42-1.42l1.06-1.06a1 1 0 0 1 1.42 0Z"/></svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="post-wrap">
+    <p class="post-back"><a href="../index.html">← 返回文章列表</a></p>
+
+    <article>
+      <header class="post-header">
+        <h1 class="post-title">把 Token 看板和系统监控塞进 Copilot 侧边栏</h1>
+        <p class="post-meta">
+          <time datetime="2026-11-22">2026 年 11 月 22 日</time>
+          <span class="sep">·</span>
+          <span>5 分钟阅读</span>
+          <span class="sep">·</span>
+          <span class="tag">Copilot</span>
+          <span class="tag">工具</span>
+        </p>
+      </header>
+
+      <div class="post-body">
+        <p>写代码时最烦的事情之一，是为了看几个数字切窗口：Token 用了多少、CPU 是不是在飙、当前分支到底改了哪些文件。切一次只要两秒，但一天切几十次，思路就散了。于是我干脆把这些信息做成了几个本地 Copilot 画布，挂在侧边栏里。</p>
+
+        <h2>三个画布</h2>
+        <ul>
+          <li><strong>Token 看板</strong>：按天、模型和会话聚合输入、输出与缓存 Token，顺便看看今天的用量是不是又超了。</li>
+          <li><strong>系统监控</strong>：CPU、内存、磁盘和占用最高的进程，用来判断构建慢到底是不是机器的锅。</li>
+          <li><strong>Git 仪表盘</strong>：提交热力图、分支状态和最近提交，快速确认自己在哪个分支、积累了多少未推送的改动。</li>
+        </ul>
+
+        <h2>为什么放在本地</h2>
+        <p>这些数据本身就很敏感，而且没有共享的必要。画布本质上是一段本地 HTML / JavaScript，加一层注册配置，就能在应用侧边栏里打开；数据从本机读取，不经过任何服务端。需要改的时候直接改文件，刷新就行，比搭一个完整的前端工程轻得多。</p>
+
+        <h2>几个经验</h2>
+        <ul>
+          <li><strong>只读优先</strong>：监控类工具先做成只读，避免手滑改坏东西，后面再考虑操作入口。</li>
+          <li><strong>刷新别贪快</strong>：几秒一次的轮询足够用了，太快只会白白吃 CPU。</li>
+          <li><strong>空态要写清楚</strong>：没有数据时显示“暂无可统计的会话”，比一片空白或一个转圈友好得多。</li>
+          <li><strong>数字优先</strong>：侧边栏很窄，先给结论，再给趋势；图表能省则省。</li>
+        </ul>
+
+        <h2>小结</h2>
+        <p>工具不一定要大。能稳定省掉一次 Alt+Tab，长期收益就已经超过开发成本。真正难的不是写页面，而是想清楚“我在什么时刻会需要这个数字”。</p>
+        <p class="post-end">· 完 ·</p>
+
+        <ul class="post-tags">
+          <li>Copilot</li>
+          <li>工具</li>
+          <li>JavaScript</li>
+        </ul>
+
+        <nav class="post-nav" aria-label="文章导航">
+          <a href="mes-data-flow.html">
+            <span class="nav-label">上一篇</span>
+            MES 交互系统里，数据是怎么流动的
+          </a>
+          <a class="next" href="device-debug-notes.html">
+            <span class="nav-label">下一篇</span>
+            一次 C# 设备接入调试的记录
+          </a>
+        </nav>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>© <span id="year">2026</span> Nait888</p>
+      <p class="footer-meta">手写 HTML / CSS / JS · GitHub Actions → Pages · <a href="../feed.xml">RSS</a></p>
+    </div>
+  </footer>
+
+  <script src="../app.js" defer></script>
+</body>
+</html>

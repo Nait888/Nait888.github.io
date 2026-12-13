@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>把静态站点交给 GitHub Actions：一条够用很久的流水线 · Nait888</title>
+  <meta name="description" content="从 PR 校验到 main 自动发布：拆解这条给主页和 web-cicd-demo 供能的 GitHub Actions 流水线，以及真正踩过的坑。">
+  <meta name="author" content="Nait888">
+  <meta name="theme-color" content="#fdfcf9">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="把静态站点交给 GitHub Actions：一条够用很久的流水线">
+  <meta property="og:description" content="从 PR 校验到 main 自动发布：拆解流水线结构与权限，以及真正踩过的坑。">
+  <meta property="og:url" content="https://nait888.github.io/posts/static-site-github-actions.html">
+  <link rel="alternate" type="application/rss+xml" title="Nait888 的博客" href="../feed.xml">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%23191714'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='700' fill='%23fdfcf9' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../styles.css">
+  <script>
+    (function () {
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem("theme-blog") || "light";
+      } catch (error) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="progress" aria-hidden="true"><span class="progress-bar"></span></div>
+
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <div class="masthead-brand">
+        <a class="site-title" href="../index.html">Nait888</a>
+        <p class="site-tagline">制造业软件 · MES · 自动化</p>
+      </div>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="../index.html#posts">文章</a>
+        <a href="../about.html">关于</a>
+        <a href="https://github.com/Nait888" target="_blank" rel="noopener noreferrer">GitHub&nbsp;↗</a>
+        <a href="../feed.xml">RSS</a>
+        <button class="theme-toggle" type="button" aria-label="切换明暗主题">
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm0-13a1 1 0 0 1 1 1v1.5a1 1 0 1 1-2 0V5a1 1 0 0 1 1-1Zm0 13a1 1 0 0 1 1 1v1.5a1 1 0 1 1-2 0V18a1 1 0 0 1 1-1ZM4 12a1 1 0 0 1 1-1h1.5a1 1 0 1 1 0 2H5a1 1 0 0 1-1-1Zm13.5 0a1 1 0 0 1 1-1H20a1 1 0 1 1 0 2h-1.5a1 1 0 0 1-1-1ZM6.34 6.34a1 1 0 0 1 1.42 0l1.06 1.06a1 1 0 1 1-1.41 1.42L6.34 7.76a1 1 0 0 1 0-1.42Zm9.84 9.84a1 1 0 0 1 1.42 0l1.06 1.06a1 1 0 1 1-1.42 1.42l-1.06-1.06a1 1 0 0 1 0-1.42Zm2.48-9.84a1 1 0 0 1 0 1.42l-1.06 1.06a1 1 0 1 1-1.42-1.42l1.06-1.06a1 1 0 0 1 1.42 0Zm-9.84 9.84a1 1 0 0 1 0 1.42l-1.06 1.06a1 1 0 1 1-1.42-1.42l1.06-1.06a1 1 0 0 1 1.42 0Z"/></svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="post-wrap">
+    <p class="post-back"><a href="../index.html">← 返回文章列表</a></p>
+
+    <article>
+      <header class="post-header">
+        <h1 class="post-title">把静态站点交给 GitHub Actions：一条够用很久的流水线</h1>
+        <p class="post-meta">
+          <time datetime="2026-12-13">2026 年 12 月 13 日</time>
+          <span class="sep">·</span>
+          <span>8 分钟阅读</span>
+          <span class="sep">·</span>
+          <span class="tag">CI/CD</span>
+          <span class="tag">GitHub Actions</span>
+        </p>
+      </header>
+
+      <div class="post-body">
+        <p>这个主页和 <a href="https://github.com/Nait888/web-cicd-demo" target="_blank" rel="noopener noreferrer">web-cicd-demo</a> 用的是同一条流水线：每次推送到 <code>main</code>，GitHub Actions 先校验页面，再把静态文件发布到 GitHub Pages。整套东西并不复杂，但要把几个开关放对，才算真正“推上去就上线”。</p>
+
+        <h2>流水线想解决什么</h2>
+        <p>目标只有三条，能长期保持不变就够了：</p>
+        <ul>
+          <li><strong>Pull Request 只验证</strong>：坏掉的 HTML、缺失的资源，在合并之前就暴露出来。</li>
+          <li><strong>main 自动发布</strong>：合并即上线，不需要谁记得点一次按钮。</li>
+          <li><strong>可以手动重跑</strong>：出问题时能单独触发一次，而不是靠空提交。</li>
+        </ul>
+
+        <h2>工作流骨架</h2>
+        <p>整个流程分成 <code>validate</code> 和 <code>deploy</code> 两个 job。前者永远跑，后者只在非 PR 事件里跑。</p>
+        <pre><code>name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true</code></pre>
+        <p><code>permissions</code> 默认收窄成只读，真正的写权限留给 deploy job，避免验证步骤拿着多余的权限。</p>
+
+        <h2>validate：先让坏页面进不来</h2>
+        <p>验证步骤很轻：检出代码、装 Node、跑 <code>html-validate</code>，再确认页面引用的 <code>styles.css</code> 和 <code>app.js</code> 确实存在。很多“白屏”事故其实只是资源路径写错了，这一步几乎零成本。</p>
+        <pre><code>- name: Lint HTML
+  run: npx --yes html-validate@8 "**/*.html"
+
+- name: Check assets referenced by index.html exist
+  run: |
+    set -euo pipefail
+    for asset in styles.css app.js; do
+      test -f "$asset" || { echo "Missing asset: $asset"; exit 1; }
+    done</code></pre>
+
+        <h2>deploy：制品、权限与环境</h2>
+        <p>发布 job 需要 <code>pages: write</code> 和 <code>id-token: write</code>，并绑定 <code>github-pages</code> 环境。流程是：把要发布的文件收进一个目录，交给 <code>upload-pages-artifact</code>，最后由 <code>deploy-pages</code> 上线。</p>
+        <pre><code>- name: Prepare site artifact
+  run: |
+    mkdir -p _site
+    cp index.html styles.css app.js _site/
+    touch _site/.nojekyll
+
+- uses: actions/configure-pages@v6
+- uses: actions/upload-pages-artifact@v5
+  with:
+    path: _site
+- id: deployment
+  uses: actions/deploy-pages@v5</code></pre>
+        <p>只拷贝真正需要的文件，而不是整个仓库，制品干净，发布也快。</p>
+
+        <h2>踩过的坑</h2>
+        <ul>
+          <li><strong>Pages 的 build type 必须是 workflow</strong>：如果仓库还停留在 legacy 构建，deploy 步骤会报找不到站点。新建仓库后要确认 Pages 设置指向 GitHub Actions。</li>
+          <li><strong>别让 legacy 构建抢跑</strong>：首次启用 Pages 时，旧构建可能自动触发一次，需要改成 workflow 后重新部署。</li>
+          <li><strong>相对路径</strong>：项目站点挂在 <code>/repo-name/</code> 下，写死 <code>/styles.css</code> 会 404，用相对路径最稳。</li>
+          <li><strong>并发</strong>：连续推送时，用 <code>concurrency</code> 取消旧任务，避免两个部署互相覆盖。</li>
+        </ul>
+
+        <h2>小结</h2>
+        <p>这条流水线看起来朴素，但它把“验证”和“发布”拆得足够清楚：PR 阶段只回答问题，main 阶段才做动作。对于静态站点来说，这种分工基本可以一直用下去。</p>
+        <p class="post-end">· 完 ·</p>
+
+        <ul class="post-tags">
+          <li>CI/CD</li>
+          <li>GitHub Actions</li>
+          <li>Pages</li>
+        </ul>
+
+        <nav class="post-nav" aria-label="文章导航">
+          <a href="mes-data-flow.html">
+            <span class="nav-label">下一篇</span>
+            MES 交互系统里，数据是怎么流动的
+          </a>
+        </nav>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>© <span id="year">2026</span> Nait888</p>
+      <p class="footer-meta">手写 HTML / CSS / JS · GitHub Actions → Pages · <a href="../feed.xml">RSS</a></p>
+    </div>
+  </footer>
+
+  <script src="../app.js" defer></script>
+</body>
+</html>

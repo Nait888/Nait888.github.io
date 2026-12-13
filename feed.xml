@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Nait888 的博客</title>
+    <link>https://nait888.github.io/</link>
+    <description>制造业软件、MES 与自动化：工程实践笔记。</description>
+    <language>zh-CN</language>
+    <lastBuildDate>Sun, 13 Dec 2026 00:00:00 +0800</lastBuildDate>
+    <atom:link href="https://nait888.github.io/feed.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>把静态站点交给 GitHub Actions：一条够用很久的流水线</title>
+      <link>https://nait888.github.io/posts/static-site-github-actions.html</link>
+      <guid isPermaLink="true">https://nait888.github.io/posts/static-site-github-actions.html</guid>
+      <pubDate>Sun, 13 Dec 2026 00:00:00 +0800</pubDate>
+      <category>CI/CD</category>
+      <description>从 PR 校验到 main 自动发布：拆解这条给主页和 web-cicd-demo 供能的流水线，以及真正踩过的坑。</description>
+    </item>
+    <item>
+      <title>MES 交互系统里，数据是怎么流动的</title>
+      <link>https://nait888.github.io/posts/mes-data-flow.html</link>
+      <guid isPermaLink="true">https://nait888.github.io/posts/mes-data-flow.html</guid>
+      <pubDate>Sun, 06 Dec 2026 00:00:00 +0800</pubDate>
+      <category>MES</category>
+      <description>从现场采集到业务处理，再到看板展示：让数据可信的三件事——幂等、时序和可追溯。</description>
+    </item>
+    <item>
+      <title>把 Token 看板和系统监控塞进 Copilot 侧边栏</title>
+      <link>https://nait888.github.io/posts/copilot-canvases.html</link>
+      <guid isPermaLink="true">https://nait888.github.io/posts/copilot-canvases.html</guid>
+      <pubDate>Sun, 22 Nov 2026 00:00:00 +0800</pubDate>
+      <category>Copilot</category>
+      <description>一组本地 Copilot 画布扩展：Token 用量、系统指标、Git 状态，以及做这类小工具时的几条经验。</description>
+    </item>
+    <item>
+      <title>一次 C# 设备接入调试的记录</title>
+      <link>https://nait888.github.io/posts/device-debug-notes.html</link>
+      <guid isPermaLink="true">https://nait888.github.io/posts/device-debug-notes.html</guid>
+      <pubDate>Sun, 08 Nov 2026 00:00:00 +0800</pubDate>
+      <category>C#</category>
+      <description>连接、心跳、重连和日志：设备接入真正花时间的，往往不是协议本身，而是异常路径。</description>
+    </item>
+  </channel>
+</rss>
